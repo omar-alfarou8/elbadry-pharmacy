@@ -1,3 +1,4 @@
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-app-check.js';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { getFirestore, enableMultiTabIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
@@ -18,7 +19,12 @@ try {
 }
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
+export const functionsRegion = firebaseConfig.functionsRegion || 'europe-west1';
+export const orderServiceEnabled = firebaseConfig.orderServiceEnabled === true && !!firebaseConfig.appCheckSiteKey;
+if (firebaseConfig.appCheckSiteKey) {
+ initializeAppCheck(app, {provider: new ReCaptchaEnterpriseProvider(firebaseConfig.appCheckSiteKey), isTokenAutoRefreshEnabled: true});
+}
 
 // Initialize Firebase Authentication and get a reference to the service
 export const auth = getAuth(app);

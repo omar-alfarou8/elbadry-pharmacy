@@ -1,3 +1,5 @@
+import { submitSecureWebsiteOrder } from './order-checkout.js';
+import { orderServiceEnabled } from './firebase-config.js';
 import { db, storage } from './firebase-config.js';
 import { collection, addDoc, doc, onSnapshot, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js";
@@ -297,6 +299,10 @@ if (urlParams.get('from') === 'cart' && cart.length > 0) {
 
 orderForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (orderServiceEnabled) {
+        await submitSecureWebsiteOrder({cart, selectedImageFile, currentDeliveryFee});
+        return;
+    }
     
     btnText.classList.add('hidden');
     btnLoader.classList.remove('hidden');

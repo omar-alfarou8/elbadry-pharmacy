@@ -11,3 +11,9 @@
 # Node modules / temp
 node_modules
 .DS_Store
+
+functions/node_modules/
+functions/.env*
+!functions/.env.example
+.firebase/
+*-debug.log

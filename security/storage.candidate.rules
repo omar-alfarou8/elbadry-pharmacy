@@ -1,0 +1,18 @@
+// CANDIDATE ONLY. Review and merge with existing production Storage rules.
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function admin(){return request.auth != null && request.auth.token.admin == true;}
+  match /products/{path=**} {allow read: if true; allow write: if admin();}
+  match /categories/{path=**} {allow read: if true; allow write: if admin();}
+  match /slides/{path=**} {allow read: if true; allow write: if admin();}
+  match /prescriptions/{uid}/{image} {
+   allow create: if request.auth != null && request.auth.uid == uid
+     && request.auth.token.phone_number is string
+     && request.resource.size < 10 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+   allow read,update,delete: if false;
+   // Private views are signed by pharmacyPrescriptionImage after order ownership checks.
+  }
+ }
+}

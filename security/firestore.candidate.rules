@@ -1,0 +1,21 @@
+// CANDIDATE ONLY. Merge with the production rules after reviewing existing collections.
+// Not referenced by firebase.json to prevent accidental replacement of live rules.
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function admin(){return request.auth != null && request.auth.token.admin == true;}
+  match /products/{id} {allow read: if true; allow write: if admin();}
+  match /categories/{id} {allow read: if true; allow write: if admin();}
+  match /slides/{id} {allow read: if true; allow write: if admin();}
+  match /settings/{id} {allow read: if true; allow write: if admin();}
+  match /orders/{id} {
+   allow get: if admin() || (request.auth != null && resource.data.customerId == request.auth.uid);
+   allow list: if admin();
+   // V2 changes must pass through callable functions; preserve explicit legacy completion only.
+   allow update: if admin() && !('schemaVersion' in resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'done';
+   allow create,delete: if false;
+   match /history/{event} {allow read: if admin(); allow write: if false;}
+  }
+  match /orderRateLimits/{id} {allow read,write: if false;}
+ }
+}

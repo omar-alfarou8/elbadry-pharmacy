@@ -1,3 +1,4 @@
+import { renderSecureOrderActions, statusLabels } from './dashboard-orders.js';
 import { auth, db, storage, escapeHTML } from './firebase-config.js';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { collection, addDoc, getDocs, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, limit, startAfter, where, startAt, endAt, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
@@ -386,6 +387,7 @@ window.viewOrder = function (id) {
     const governorate = order.governorate ? escapeHTML(order.governorate) : 'غير محدد';
     const address = escapeHTML(order.address || 'غير محدد');
     const total = Number(order.total) || 0;
+    const totalDisplay = order.schemaVersion === 2 && order.total === null ? (order.quote ? 'عرض سعر: '+Number(order.quote.total)+' ج.م — بانتظار الموافقة' : 'بانتظار تسعير الروشتة') : total+' ج.م';
 
     content.innerHTML = `
         <p><strong>اسم العميل:</strong> ${name}</p>
@@ -395,11 +397,13 @@ window.viewOrder = function (id) {
         <hr style="margin: 10px 0; border: 0; border-top: 1px solid var(--border-color);">
         <p><strong>الطلب / المنتجات:</strong></p>
         ${itemsHtml}
-        <p style="font-size: 18px; color: var(--primary-color);"><strong>الإجمالي:</strong> ${total} ج.م</p>
+        <p style="font-size: 18px; color: var(--primary-color);"><strong>الإجمالي:</strong> ${totalDisplay}</p>
         ${prescriptionHtml}
     `;
 
-    if (order.status === 'new' || !order.status) {
+    if (order.schemaVersion === 2) {
+        renderSecureOrderActions(actionDiv, id, order, updated => {allOrders[id] = updated; window.viewOrder(id);});
+    } else if (order.status === 'new' || !order.status) {
         actionDiv.innerHTML = `<button class="btn-primary" onclick="markOrderDone('${id}')">تحديد كـ "مكتمل"</button>`;
     } else {
         actionDiv.innerHTML = `<span style="color: var(--success-color); font-weight: bold;"><i class="fa-solid fa-check-circle"></i> هذا الطلب مكتمل</span>`;
@@ -409,6 +413,7 @@ window.viewOrder = function (id) {
 };
 
 window.markOrderDone = async function (id) {
+    if (allOrders[id]?.schemaVersion === 2) { window.viewOrder(id); return; }
     await updateDoc(doc(db, 'orders', id), { status: 'done' });
     document.getElementById('orderDetailsModal').classList.remove('active');
 };
@@ -862,9 +867,7 @@ onSnapshot(query(ordersCol, orderBy('createdAt', 'desc'), limit(50)), (snapshot)
         const id = docSnap.id;
         allOrders[id] = order; // Cache order locally for viewOrder
 
-        const statusBadge = order.status === 'done'
-            ? `<span class="status-badge status-done">مكتمل</span>`
-            : `<span class="status-badge status-new">جديد</span>`;
+        const statusBadge = '<span class="status-badge '+(order.status === 'done' ? 'status-done' : 'status-new')+'">'+escapeHTML(statusLabels[order.status] || 'جديد')+'</span>';
 
         const dateObj = order.createdAt ? order.createdAt.toDate() : new Date();
         const dateStr = dateObj.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -881,7 +884,7 @@ onSnapshot(query(ordersCol, orderBy('createdAt', 'desc'), limit(50)), (snapshot)
             <td><button class="btn-outline" style="padding: 5px 10px; font-size:13px;" onclick="viewOrder('${id}')">التفاصيل</button></td>
             <td>${statusBadge}</td>
             <td>
-                ${order.status !== 'done' ? `<button class="action-btn" style="color:var(--success-color)" title="إكمال" onclick="markOrderDone('${id}')"><i class="fa-solid fa-check"></i></button>` : ''}
+                ${order.schemaVersion !== 2 && order.status !== 'done' ? `<button class="action-btn" style="color:var(--success-color)" title="إكمال" onclick="markOrderDone('${id}')"><i class="fa-solid fa-check"></i></button>` : ''}
             </td>
         `;
         allOrdersBody.appendChild(allTr);

@@ -1,0 +1,12 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {itemsOf,priceItems,deliveryFee,transition,addressOf,fingerprint,assertSameRequest,refundStatus} from '../src/domain.js';
+const p={a:{name:'منتج',price:100,stock:3,maxLimit:2,category:['بشرة'],discount:0}};
+test('reject duplicate products, fractional and excessive quantities',()=>{assert.throws(()=>itemsOf([{id:'a',quantity:1},{id:'a',quantity:1}]));assert.throws(()=>itemsOf([{id:'a',quantity:1.5}]));assert.throws(()=>itemsOf([{id:'../a',quantity:1}]));});
+test('server pricing ignores client price and applies category discount',()=>{const items=itemsOf([{id:'a',quantity:2,price:.01}]);const result=priceItems(items,p,{'بشرة':20});assert.equal(result[0].unitCents,8000);});
+test('purchase limit and stock checked independently',()=>{assert.throws(()=>priceItems([{id:'a',quantity:3}],p,{}));assert.throws(()=>priceItems([{id:'a',quantity:1}],{a:{...p.a,stock:0}},{}));});
+test('null stock supports catalog products without tracked quantities',()=>{assert.equal(priceItems([{id:'a',quantity:2}],{a:{...p.a,stock:null}},{} )[0].stockTracked,false);});
+test('prescription flag cannot be bypassed by normal order',()=>assert.throws(()=>priceItems([{id:'a',quantity:1}],{a:{...p.a,requiresPrescription:true}},{})));
+test('cash due is not mislabeled as refunded',()=>{assert.equal(refundStatus('cash_due'),'cash_due');assert.equal(refundStatus('paid'),'refund_required');});
+test('delivery must exist and zero fee is allowed',()=>{assert.equal(deliveryFee({fees:{A:0}},'A'),0);assert.throws(()=>deliveryFee({fees:{}},'B'));});
+test('status transitions stop skipped delivery and cancellation after delivery',()=>{assert.throws(()=>transition('new','done',true));assert.throws(()=>transition('done','cancelled',true));assert.throws(()=>transition('preparing','cancelled',false));transition('new','cancelled',false);transition('new','preparing',true);});
+test('verified phone is authoritative and address is required',()=>{assert.equal(addressOf({name:'عميل',address:'شارع طويل رقم 5',zone:'A',phone:'bad'},'+201012345678').phone,'01012345678');assert.throws(()=>addressOf({name:'عميل'},'+201012345678'));});
+test('idempotency rejects conflicting payloads',()=>{const a=fingerprint({items:1});assertSameRequest({fingerprint:a},a);assert.throws(()=>assertSameRequest({fingerprint:a},fingerprint({items:2})));});

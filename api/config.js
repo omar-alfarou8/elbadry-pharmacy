@@ -15,7 +15,10 @@ export default function handler(req, res) {
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.FIREBASE_APP_ID,
-    measurementId: process.env.FIREBASE_MEASUREMENT_ID
+    measurementId: process.env.FIREBASE_MEASUREMENT_ID,
+    orderServiceEnabled: process.env.PHARMACY_ORDER_SERVICE_ENABLED === 'true',
+    functionsRegion: process.env.PHARMACY_FUNCTIONS_REGION || 'europe-west1',
+    appCheckSiteKey: process.env.FIREBASE_APP_CHECK_SITE_KEY || ''
   };
 
   return res.status(200).json(firebaseConfig);
