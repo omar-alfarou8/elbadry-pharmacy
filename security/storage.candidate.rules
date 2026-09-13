@@ -8,7 +8,6 @@ service firebase.storage {
   match /slides/{path=**} {allow read: if true; allow write: if admin();}
   match /prescriptions/{uid}/{image} {
    allow create: if request.auth != null && request.auth.uid == uid
-     && request.auth.token.phone_number is string
      && request.resource.size < 10 * 1024 * 1024
      && request.resource.contentType.matches('image/(jpeg|png|webp)');
    allow read,update,delete: if false;

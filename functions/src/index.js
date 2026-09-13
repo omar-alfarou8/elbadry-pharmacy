@@ -3,12 +3,12 @@ import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore';
 import {getStorage} from 'firebase-admin/storage';
 import {onCall,HttpsError} from 'firebase-functions/v2/https';
 import {setGlobalOptions} from 'firebase-functions/v2';
-import {OrderError,fail,text,addressOf,requestId,itemsOf,deliveryFee,priceItems,fingerprint,assertSameRequest,transition,refundStatus} from './domain.js';
+import {OrderError,fail,text,phone,addressOf,requestId,itemsOf,deliveryFee,priceItems,fingerprint,assertSameRequest,transition,refundStatus} from './domain.js';
 initializeApp();const db=getFirestore();
 setGlobalOptions({region:process.env.PHARMACY_REGION||'europe-west1',maxInstances:3,minInstances:0,concurrency:20,timeoutSeconds:30,memory:'256MiB'});
 const callable=handler=>onCall({enforceAppCheck:true},async request=>{try{if(!request.auth)fail('unauthenticated','سجل الدخول أولًا');return await handler(request);}catch(e){if(e instanceof OrderError)throw new HttpsError(e.code,e.message);if(e instanceof HttpsError)throw e;console.error('Pharmacy service failed',{code:e.code||'unknown'});throw new HttpsError('internal','تعذر تنفيذ العملية. أعد المحاولة بنفس الطلب.');}});
 function admin(r){if(r.auth.token.admin!==true)fail('permission-denied','هذه العملية للإدارة فقط');}
-function customer(r){if(typeof r.auth.token.phone_number!=='string')fail('failed-precondition','يلزم تأكيد رقم الموبايل');return r.auth.uid;}
+function customer(r){if(typeof r.auth.token.phone_number!=='string'&&r.auth.token.firebase?.sign_in_provider!=='anonymous')fail('failed-precondition','استخدم حساب الضيف أو حساب الهاتف');return r.auth.uid;}
 function orderRef(id){if(typeof id!=='string'||! /^[a-zA-Z0-9_-]{1,128}$/.test(id))fail('invalid-argument','رقم الطلب غير صالح');return db.collection('orders').doc(id);}
 function own(order,r){if(order.customerId!==r.auth.uid&&r.auth.token.admin!==true)fail('permission-denied','الطلب غير متاح');}
 function current(snap){if(!snap.exists)fail('not-found','الطلب غير موجود');const order=snap.data();if(order.schemaVersion!==2)fail('failed-precondition','هذا طلب قديم؛ استخدم مسار إدارة الطلبات القديمة');return order;}
@@ -44,6 +44,7 @@ export const pharmacyCreateOrder=callable(async r=>{
  if(kind==='products'&&(!Number.isFinite(input.expectedTotal)||Math.round(input.expectedTotal*100)!==priced.total))fail('failed-precondition','السعر أو رسوم التوصيل تغيرت؛ راجع السلة قبل التأكيد');
  const status=kind==='products'?'new':'review';debit(tx,priced.lines);
  tx.set(ref,{schemaVersion:2,customerId:uid,...a,kind,items:priced.lines,prescriptionPaths:paths,orderDetails:clean.note,total:kind==='products'?priced.total/100:null,deliveryFee:priced.fee/100,status,paymentStatus:kind==='products'?'cash_due':'unpriced',paymentMethod:'cash',stockDebited:kind==='products',stockRestored:false,fingerprint:hash,source:input.source==='web'?'web':'mobile',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
+ tx.set(db.doc('customers/'+uid),{name:a.name,phone:a.phone,address:a.address,governorate:a.governorate,contactPhoneVerified:typeof r.auth.token.phone_number==='string'&&phone(r.auth.token.phone_number)===a.phone,updatedAt:FieldValue.serverTimestamp()},{merge:true});
  tx.set(rateRef,window&&now-window.start<60000?{start:window.start,count:window.count+1}:{start:now,count:1});
  history(tx,ref,status,uid);return{orderId:ref.id,total:kind==='products'?priced.total/100:null,reused:false};
  });
@@ -102,3 +103,5 @@ export const pharmacyPrescriptionImage=callable(async r=>{
  const [url]=await getStorage().bucket().file(order.prescriptionPaths[index]).getSignedUrl({version:'v4',action:'read',expires:Date.now()+5*60*1000});
  return{url,expiresInSeconds:300};
 });
+
+export const pharmacyGetCustomer=callable(async r=>{const snap=await db.doc('customers/'+r.auth.uid).get();return {profile:snap.exists?snap.data():null};});

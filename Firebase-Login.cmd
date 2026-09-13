@@ -4,4 +4,4 @@ set "TEMP=E:\Development\Temp"
 set "TMP=E:\Development\Temp"
 cd /d "%~dp0"
 node "E:\Development\Tools\firebase-cli\node_modules\firebase-tools\lib\bin\firebase.js" login --no-localhost
-pause
+pauseبف

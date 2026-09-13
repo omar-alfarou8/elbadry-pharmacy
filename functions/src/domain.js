@@ -10,8 +10,8 @@ export function transition(from,to,admin){
 export function text(v,max=200){return typeof v==='string'?v.trim().slice(0,max):'';}
 export function phone(v){return text(v,30).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[\s()-]/g,'').replace(/^\+20/,'0');}
 export function addressOf(input,verifiedPhone){
- const a={name:text(input?.name,100),phone:phone(verifiedPhone),address:text(input?.address,500),governorate:text(input?.zone,100)};
- if(a.name.length<2||a.address.length<8||!/^01[0125]\d{8}$/.test(a.phone)||!a.governorate)fail('invalid-argument','بيانات العنوان أو رقم الموبايل غير مكتملة');
+ const a={name:text(input?.name,100),phone:phone(input?.phone || verifiedPhone),address:text(input?.address,500),governorate:text(input?.zone,100)};
+ if(a.name.split(/\s+/).length<3 || a.name.split(/\s+/).some(part=>!/[\p{L}]/u.test(part))||a.address.length<8||!/^01[0125]\d{8}$/.test(a.phone)||!a.governorate)fail('invalid-argument','بيانات العنوان أو رقم الموبايل غير مكتملة');
  return a;
 }
 export function requestId(v){if(typeof v!=='string'||! /^[a-zA-Z0-9_-]{16,100}$/.test(v))fail('invalid-argument','معرف الطلب غير صالح');return v;}
