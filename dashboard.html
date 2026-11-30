@@ -551,9 +551,9 @@
                                     <th>الموظف</th>
                                     <th>الحالة الآن</th>
                                     <th>الأيام / الشيفتات</th>
-                                    <th>الساعات المسجلة</th>
-                                    <th>المطلوب شهريًا</th>
-                                    <th>النسبة والفارق</th>
+                                    <th>ساعات الشهر</th>
+                                    <th>سعر الساعة</th>
+                                    <th>المستحق للشهر</th>
                                     <th>إجراءات</th>
                                 </tr>
                             </thead>
@@ -1110,8 +1110,8 @@
                         <input type="text" id="hrEmpJobTitle" placeholder="صيدلي / مساعد">
                     </div>
                     <div class="input-group">
-                        <label for="hrEmpTargetHours">الساعات الشهرية المطلوبة *</label>
-                        <input type="number" id="hrEmpTargetHours" min="1" max="744" step="0.5" value="208" required>
+                        <label for="hrEmpHourlyRate">سعر الساعة (ج.م) *</label>
+                        <input type="number" id="hrEmpHourlyRate" min="0" max="100000" step="0.5" value="100" required>
                     </div>
                 </div>
                 <div id="hrEmpActiveWrap" style="display: none; align-items: center; gap: 8px; margin-bottom: 16px;">

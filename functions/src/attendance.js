@@ -96,6 +96,10 @@ export function validateEmployeeInput(input, {requirePassword = false} = {}) {
     input?.monthlyTargetHours === undefined || input?.monthlyTargetHours === null || input?.monthlyTargetHours === ''
       ? 208
       : Number(input.monthlyTargetHours);
+  const rateRaw =
+    input?.hourlyRate === undefined || input?.hourlyRate === null || input?.hourlyRate === ''
+      ? 0
+      : Number(input.hourlyRate);
 
   if (name.length < 2) {
     fail('invalid-argument', 'اكتب اسم الموظف (حرفين على الأقل)');
@@ -112,12 +116,16 @@ export function validateEmployeeInput(input, {requirePassword = false} = {}) {
   if (!Number.isFinite(targetRaw) || targetRaw < 1 || targetRaw > 744) {
     fail('invalid-argument', 'الساعات الشهرية المطلوبة يجب أن تكون بين 1 و 744 ساعة');
   }
+  if (!Number.isFinite(rateRaw) || rateRaw < 0 || rateRaw > 100000) {
+    fail('invalid-argument', 'سعر الساعة يجب أن يكون رقمًا صحيحًا أكبر من أو يساوي 0');
+  }
   return {
     name,
     email,
     jobTitle,
     password,
-    monthlyTargetHours: Math.round(targetRaw * 100) / 100
+    monthlyTargetHours: Math.round(targetRaw * 100) / 100,
+    hourlyRate: Math.round(rateRaw * 100) / 100
   };
 }
 
@@ -152,6 +160,7 @@ export function summarizeMonthlyAttendance(employees, sessions) {
       active: emp.active !== false,
       activeSessionId: emp.activeSessionId || null,
       monthlyTargetHours: Number(emp.monthlyTargetHours) || 208,
+      hourlyRate: Number(emp.hourlyRate) || 0,
       totalMinutes: 0,
       completedSessions: 0,
       openSessions: 0,
@@ -189,6 +198,8 @@ export function summarizeMonthlyAttendance(employees, sessions) {
   return Array.from(byEmployee.values()).map((entry) => {
     const workedHours = Math.round((entry.totalMinutes / 60) * 100) / 100;
     const targetHours = entry.monthlyTargetHours;
+    const hourlyRate = entry.hourlyRate || 0;
+    const estimatedPay = Math.round((entry.totalMinutes / 60) * hourlyRate * 100) / 100;
     const diffHours = Math.round((workedHours - targetHours) * 100) / 100;
     const progressPercent = targetHours > 0 ? Math.min(200, Math.round((workedHours / targetHours) * 100)) : 0;
     return {
@@ -199,6 +210,8 @@ export function summarizeMonthlyAttendance(employees, sessions) {
       active: entry.active,
       isCheckedIn: Boolean(entry.activeSessionId),
       monthlyTargetHours: targetHours,
+      hourlyRate,
+      estimatedPay,
       totalMinutes: entry.totalMinutes,
       workedHours,
       diffHours,

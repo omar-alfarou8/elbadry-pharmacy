@@ -171,10 +171,8 @@ function renderHrDashboard() {
                     statusBadge = '<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;">حاضر الآن</span>';
                 }
 
-                const diffBadge =
-                    emp.diffHours >= 0
-                        ? `<span style="color:#059669;font-weight:700;">+${emp.diffHours.toFixed(1)} س إضافي</span>`
-                        : `<span style="color:#475569;">متبقي ${Math.abs(emp.diffHours).toFixed(1)} س</span>`;
+                const hourlyRate = Number(emp.hourlyRate) || 0;
+                const estimatedPay = Number(emp.estimatedPay) || 0;
 
                 return `
                     <tr>
@@ -185,11 +183,8 @@ function renderHrDashboard() {
                         <td>${statusBadge}</td>
                         <td>${emp.daysCount} يوم (${emp.completedSessions} شيفت)</td>
                         <td style="font-weight:800;color:var(--primary-color);">${emp.workedHours.toFixed(1)} ساعة</td>
-                        <td>${emp.monthlyTargetHours} ساعة</td>
-                        <td>
-                            <div>${emp.progressPercent}%</div>
-                            <div style="font-size:11.5px;">${diffBadge}</div>
-                        </td>
+                        <td>${hourlyRate} ج.م</td>
+                        <td style="font-weight:800;color:#059669;">${estimatedPay.toLocaleString('ar-EG', {maximumFractionDigits: 2})} ج.م</td>
                         <td>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                 <button type="button" class="btn-outline hr-edit-emp-btn" data-uid="${escapeHTML(emp.uid)}" style="padding:5px 10px;font-size:12px;">تعديل</button>
@@ -271,7 +266,7 @@ function openEmployeeModal(emp = null) {
         emailInput.value = emp.email || '';
         emailInput.disabled = true;
         document.getElementById('hrEmpJobTitle').value = emp.jobTitle || 'صيدلي';
-        document.getElementById('hrEmpTargetHours').value = emp.monthlyTargetHours || 208;
+        document.getElementById('hrEmpHourlyRate').value = emp.hourlyRate ?? 0;
         document.getElementById('hrEmpActive').checked = emp.active !== false;
         passInput.required = false;
         passInput.placeholder = 'اتركه فارغًا لعدم تغيير كلمة المرور';
@@ -279,7 +274,7 @@ function openEmployeeModal(emp = null) {
         activeWrap.style.display = 'flex';
     } else {
         emailInput.disabled = false;
-        document.getElementById('hrEmpTargetHours').value = 208;
+        document.getElementById('hrEmpHourlyRate').value = 100;
         document.getElementById('hrEmpActive').checked = true;
         passInput.required = true;
         passInput.placeholder = '6 أحرف على الأقل';
@@ -431,7 +426,7 @@ export function initManagerHrTab() {
                 email: document.getElementById('hrEmpEmail').value.trim(),
                 password: document.getElementById('hrEmpPassword').value,
                 jobTitle: document.getElementById('hrEmpJobTitle').value.trim(),
-                monthlyTargetHours: Number(document.getElementById('hrEmpTargetHours').value),
+                hourlyRate: Number(document.getElementById('hrEmpHourlyRate').value),
                 active: document.getElementById('hrEmpActive').checked
             };
             if (uid) {
@@ -540,8 +535,8 @@ export function initManagerHrTab() {
             'أيام الحضور',
             'عدد الشيفتات',
             'الساعات المسجلة',
-            'المطلوب شهريا',
-            'الفارق'
+            'سعر الساعة (ج.م)',
+            'المستحق للشهر (ج.م)'
         ];
         const rows = hrData.employees.map((e) => [
             e.name,
@@ -550,8 +545,8 @@ export function initManagerHrTab() {
             e.daysCount,
             e.completedSessions,
             e.workedHours.toFixed(2),
-            e.monthlyTargetHours,
-            e.diffHours.toFixed(2)
+            e.hourlyRate || 0,
+            (e.estimatedPay || 0).toFixed(2)
         ]);
         const csv =
             '\uFEFF' +

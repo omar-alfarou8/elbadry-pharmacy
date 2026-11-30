@@ -122,6 +122,7 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
       email: emp.email,
       jobTitle: emp.jobTitle || 'موظف',
       monthlyTargetHours: Number(emp.monthlyTargetHours) || 208,
+      hourlyRate: Number(emp.hourlyRate) || 0,
       active: emp.active !== false,
       activeSessionId: activeSession?.id || null
     },
@@ -350,6 +351,7 @@ export const hrAdminCreateEmployee = hrCallable(async (request) => {
       email: clean.email,
       jobTitle: clean.jobTitle,
       monthlyTargetHours: clean.monthlyTargetHours,
+      hourlyRate: clean.hourlyRate,
       active: true,
       role: 'staff',
       activeSessionId: null,
@@ -367,7 +369,8 @@ export const hrAdminCreateEmployee = hrCallable(async (request) => {
     name: clean.name,
     email: clean.email,
     jobTitle: clean.jobTitle,
-    monthlyTargetHours: clean.monthlyTargetHours
+    monthlyTargetHours: clean.monthlyTargetHours,
+    hourlyRate: clean.hourlyRate
   };
 });
 
@@ -392,6 +395,7 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
       email: existing.email,
       jobTitle: request.data?.jobTitle ?? existing.jobTitle,
       monthlyTargetHours: request.data?.monthlyTargetHours ?? existing.monthlyTargetHours,
+      hourlyRate: request.data?.hourlyRate ?? existing.hourlyRate,
       password: request.data?.password || ''
     },
     {requirePassword: false}
@@ -409,11 +413,12 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
     name: clean.name,
     jobTitle: clean.jobTitle,
     monthlyTargetHours: clean.monthlyTargetHours,
+    hourlyRate: clean.hourlyRate,
     active,
     updatedAt: FieldValue.serverTimestamp()
   });
 
-  return {uid, active, name: clean.name, monthlyTargetHours: clean.monthlyTargetHours};
+  return {uid, active, name: clean.name, monthlyTargetHours: clean.monthlyTargetHours, hourlyRate: clean.hourlyRate};
 });
 
 export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {

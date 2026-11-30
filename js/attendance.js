@@ -142,19 +142,15 @@ function renderState(data) {
     punchBtn.disabled = network.ipCheckEnabled && !network.isAllowedIp;
 
     staffWorkedHours.textContent = formatHoursDecimal(summary.workedHours);
-    staffTargetHours.textContent = formatHoursDecimal(summary.monthlyTargetHours);
-    if (summary.diffHours >= 0) {
-        staffDiffLabel.textContent = 'ساعات إضافية';
-        staffDiffHours.textContent = `+${summary.diffHours.toFixed(1)} ساعة`;
-        staffDiffHours.style.color = 'var(--success-color)';
-    } else {
-        staffDiffLabel.textContent = 'المتبقي للهدف';
-        staffDiffHours.textContent = `${Math.abs(summary.diffHours).toFixed(1)} ساعة`;
-        staffDiffHours.style.color = 'var(--secondary-color)';
-    }
+    const rate = Number(summary.hourlyRate || employee.hourlyRate || 0);
+    const pay = Number(summary.estimatedPay || 0);
+    staffTargetHours.textContent = rate > 0 ? `${rate} ج.م` : 'غير محدد';
+    staffDiffLabel.textContent = 'المستحق للشهر';
+    staffDiffHours.textContent = `${pay.toLocaleString('ar-EG', {maximumFractionDigits: 2})} ج.م`;
+    staffDiffHours.style.color = 'var(--success-color)';
 
     const pct = Math.min(100, Math.max(0, summary.progressPercent || 0));
-    staffProgressText.textContent = `${summary.progressPercent || 0}% (${summary.daysCount} يوم)`;
+    staffProgressText.textContent = `${summary.daysCount} يوم عمل`;
     staffProgressBar.style.width = `${pct}%`;
 
     if (!sessions.length) {
