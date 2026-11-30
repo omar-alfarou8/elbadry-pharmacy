@@ -141,7 +141,7 @@ function renderState(data) {
 
     punchBtn.disabled = network.ipCheckEnabled && !network.isAllowedIp;
 
-    staffWorkedHours.textContent = formatHoursDecimal(summary.workedHours);
+    staffWorkedHours.textContent = formatDuration(summary.totalMinutes);
     const rate = Number(summary.hourlyRate || employee.hourlyRate || 0);
     const pay = Number(summary.estimatedPay || 0);
     staffTargetHours.textContent = rate > 0 ? `${rate} ج.م` : 'غير محدد';

@@ -133,11 +133,11 @@ function renderHrDashboard() {
 
     const activeEmployees = employees.filter((e) => e.active);
     const checkedInCount = employees.filter((e) => e.isCheckedIn).length;
-    const totalHoursAll = employees.reduce((acc, e) => acc + (Number(e.workedHours) || 0), 0);
+    const totalMinutesAll = employees.reduce((acc, e) => acc + (Number(e.totalMinutes) || 0), 0);
 
     document.getElementById('hrTotalActiveEmployees').textContent = activeEmployees.length;
     document.getElementById('hrCheckedInNowCount').textContent = checkedInCount;
-    document.getElementById('hrTotalMonthHours').textContent = `${totalHoursAll.toFixed(1)} ساعة`;
+    document.getElementById('hrTotalMonthHours').textContent = formatDuration(totalMinutesAll);
 
     // Populate employee filters
     const filterSelect = document.getElementById('hrSessionEmployeeFilter');
@@ -182,7 +182,7 @@ function renderHrDashboard() {
                         </td>
                         <td>${statusBadge}</td>
                         <td>${emp.daysCount} يوم (${emp.completedSessions} شيفت)</td>
-                        <td style="font-weight:800;color:var(--primary-color);">${emp.workedHours.toFixed(1)} ساعة</td>
+                        <td style="font-weight:800;color:var(--primary-color);">${escapeHTML(formatDuration(emp.totalMinutes))}</td>
                         <td>${hourlyRate} ج.م</td>
                         <td style="font-weight:800;color:#059669;">${estimatedPay.toLocaleString('ar-EG', {maximumFractionDigits: 2})} ج.م</td>
                         <td>
