@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الحضور والانصراف - صيدلية البدري</title>
+    <link rel="icon" type="image/png" href="/logologo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/attendance.css">
+</head>
+
+<body>
+    <div id="attLoading" class="card" style="max-width: 360px; margin: 80px auto; text-align: center;">
+        <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 38px; color: var(--primary-color); margin-bottom: 12px;"></i>
+        <p style="font-weight: 700;">جاري التحقق من الحساب...</p>
+    </div>
+
+    <!-- Login View -->
+    <div id="attLoginView" class="attendance-shell hidden">
+        <div class="card login-card-attendance">
+            <div class="login-title">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <div class="brand-block">
+                    <h1>صيدلية <span>البدري</span></h1>
+                    <p>نظام الحضور والانصراف للموظفين</p>
+                </div>
+            </div>
+            <form id="attLoginForm">
+                <div class="form-field">
+                    <label for="attEmail">البريد الإلكتروني للموظف</label>
+                    <input type="email" id="attEmail" required autocomplete="username" placeholder="name@elbadry.com">
+                </div>
+                <div class="form-field">
+                    <label for="attPassword">كلمة المرور</label>
+                    <input type="password" id="attPassword" required autocomplete="current-password" placeholder="••••••••">
+                </div>
+                <button type="submit" id="attLoginBtn" class="btn-primary btn-full">
+                    دخول <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                </button>
+                <div id="attLoginAlert" class="alert-box error hidden"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Employee Attendance View -->
+    <div id="attMainView" class="attendance-shell hidden">
+        <header class="attendance-header">
+            <div class="brand-block">
+                <h1>صيدلية <span>البدري</span> — الحضور والانصراف</h1>
+                <p id="empIdentityText">مرحبًا بك</p>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <button type="button" id="attRefreshBtn" class="btn-outline" style="padding: 8px 12px; font-size: 13px;">
+                    <i class="fa-solid fa-rotate"></i> تحديث
+                </button>
+                <button type="button" id="attLogoutBtn" class="btn-outline" style="padding: 8px 12px; font-size: 13px; color: var(--error-color); border-color: #fecaca;">
+                    <i class="fa-solid fa-sign-out-alt"></i> خروج
+                </button>
+            </div>
+        </header>
+
+        <div id="networkBanner" class="network-banner blocked">
+            <span id="networkBannerText">جاري فحص شبكة الصيدلية...</span>
+            <span id="networkIpBadge" style="font-size: 12px; opacity: 0.85;"></span>
+        </div>
+
+        <section class="card punch-card">
+            <div id="presencePill" class="status-pill out">
+                <i class="fa-solid fa-circle"></i> <span id="presenceLabel">غير مسجل حضور</span>
+            </div>
+            <div id="checkInSinceText" style="font-size: 13.5px; color: var(--text-gray);"></div>
+            <div id="liveTimer" class="live-timer">00:00:00</div>
+
+            <button type="button" id="punchBtn" class="btn-punch checkin">
+                <i class="fa-solid fa-fingerprint"></i> <span>تسجيل حضور</span>
+            </button>
+            <div id="punchAlert" class="alert-box hidden"></div>
+        </section>
+
+        <section class="card">
+            <div class="month-bar">
+                <h3 style="margin: 0; font-size: 16px; color: var(--secondary-color);">
+                    <i class="fa-solid fa-calendar-check" style="color: var(--primary-color);"></i> ملخص الساعات الشهرية
+                </h3>
+                <input type="month" id="staffMonthFilter" aria-label="اختر الشهر">
+            </div>
+
+            <div class="stats-row">
+                <div class="stat-box">
+                    <div class="label">ساعات العمل المسجلة</div>
+                    <div class="val" id="staffWorkedHours">0 ساعة</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label">المطلوب شهريًا</div>
+                    <div class="val" id="staffTargetHours">208 ساعة</div>
+                </div>
+                <div class="stat-box">
+                    <div class="label" id="staffDiffLabel">المتبقي</div>
+                    <div class="val" id="staffDiffHours">0 ساعة</div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-gray); margin-bottom: 4px;">
+                <span>نسبة الإنجاز الشهري</span>
+                <span id="staffProgressText">0%</span>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar" id="staffProgressBar"></div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h3 style="margin: 0 0 12px; font-size: 16px; color: var(--secondary-color);">
+                <i class="fa-solid fa-list-ul" style="color: var(--primary-color);"></i> سجل الحضور والانصراف للشهر
+            </h3>
+            <div class="table-scroll">
+                <table class="att-table">
+                    <thead>
+                        <tr>
+                            <th>التاريخ</th>
+                            <th>الحضور</th>
+                            <th>الانصراف</th>
+                            <th>المدة</th>
+                            <th>ملاحظات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffSessionsBody">
+                        <tr><td colspan="5" style="text-align: center; color: var(--text-gray);">لا توجد حركات مسجلة</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script type="module" src="js/attendance.js?v=1"></script>
+</body>
+
+</html>

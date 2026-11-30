@@ -105,3 +105,14 @@ export const pharmacyPrescriptionImage=callable(async r=>{
 });
 
 export const pharmacyGetCustomer=callable(async r=>{const snap=await db.doc('customers/'+r.auth.uid).get();return {profile:snap.exists?snap.data():null};});
+
+export {
+  hrStaffGetState,
+  hrStaffCheckIn,
+  hrStaffCheckOut,
+  hrAdminGetData,
+  hrAdminCreateEmployee,
+  hrAdminUpdateEmployee,
+  hrAdminUpdateIpSettings,
+  hrAdminManageSession
+} from './hr.js';

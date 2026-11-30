@@ -61,6 +61,8 @@
                 <li><a href="#" data-target="slider"><i class="fa-solid fa-images"></i> السلايدر الإعلاني</a></li>
                 <li><a href="#" data-target="reservations"><i class="fa-solid fa-notes-medical"></i> حجوزات الأدوية</a>
                 </li>
+                <li id="hrSidebarItem" style="display: none;"><a href="#" data-target="hr-attendance"><i
+                            class="fa-solid fa-user-clock"></i> الموظفين والحضور</a></li>
                 <li style="margin-top: auto;"><a href="#" id="logoutBtn" style="color: var(--error-color)"><i
                             class="fa-solid fa-sign-out-alt"></i> تسجيل خروج</a></li>
             </ul>
@@ -454,6 +456,143 @@
                                 <tr>
                                     <td colspan="12" style="text-align: center;">جاري تحميل الحجوزات...</td>
                                 </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Manager HR & Attendance Section (Admin only) -->
+            <section id="hr-attendance" class="dashboard-section">
+                <div id="hrStatusAlert" style="display: none; padding: 12px 16px; border-radius: 10px; font-weight: 700; margin-bottom: 16px;"></div>
+
+                <!-- IP Control Panel -->
+                <div class="panel" style="margin-bottom: 20px;">
+                    <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+                        <h3><i class="fa-solid fa-network-wired" style="color: var(--primary-color);"></i> شبكة الصيدلية المعتمدة (قيد الـ IP)</h3>
+                        <label style="display: inline-flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer;">
+                            <input type="checkbox" id="hrIpCheckToggle" checked style="accent-color: var(--primary-color); width: 18px; height: 18px;">
+                            تفعيل قيد الـ IP عند الحضور والانصراف
+                        </label>
+                    </div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                        <div>
+                            <div style="font-size: 13px; color: var(--text-gray); margin-bottom: 4px;">عنوان IP الجهاز الحالي (الذي تفتح منه الآن):</div>
+                            <strong id="hrCurrentClientIp" style="font-size: 16px; color: var(--secondary-color); direction: ltr; display: inline-block;">—</strong>
+                        </div>
+                        <div style="flex: 1; min-width: 240px;">
+                            <div style="font-size: 13px; color: var(--text-gray); margin-bottom: 6px;">عناوين IP المعتمدة حاليًا للصيدلية:</div>
+                            <div id="hrAllowedIpsList" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 10px; border-top: 1px dashed var(--border-color);">
+                        <button type="button" class="btn-primary" id="hrSetCurrentIpBtn" style="padding: 9px 16px; font-size: 13.5px;">
+                            <i class="fa-solid fa-shield-halved"></i> اعتماد الـ IP الحالي كـ IP الصيدلية
+                        </button>
+                        <button type="button" class="btn-outline" id="hrAddCurrentIpBtn" style="padding: 9px 14px; font-size: 13px;">
+                            <i class="fa-solid fa-plus"></i> إضافة للقائمة (راوتر إضافي)
+                        </button>
+                        <div style="display: flex; gap: 6px; align-items: center; margin-right: auto;">
+                            <input type="text" id="hrManualIpInput" placeholder="أو اكتب IP يدويًا" style="padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 8px; direction: ltr; width: 165px;">
+                            <button type="button" class="btn-outline" id="hrSetManualIpBtn" style="padding: 8px 12px; font-size: 13px;">حفظ</button>
+                        </div>
+                    </div>
+                    <div id="hrIpUpdatedMeta" style="font-size: 12px; color: var(--text-gray); margin-top: 8px;"></div>
+                </div>
+
+                <!-- Monthly Stats -->
+                <div class="stats-grid" style="margin-bottom: 20px;">
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                        <div class="stat-info">
+                            <h3>الموظفين النشطين</h3>
+                            <p id="hrTotalActiveEmployees">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-user-check"></i></div>
+                        <div class="stat-info">
+                            <h3>حاضر الآن</h3>
+                            <p id="hrCheckedInNowCount">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="stat-info">
+                            <h3>إجمالي ساعات الشهر</h3>
+                            <p id="hrTotalMonthHours">0 ساعة</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Employees Monthly Summary Panel -->
+                <div class="panel" style="margin-bottom: 20px;">
+                    <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+                        <h3>ملخص ساعات الموظفين الشهرية</h3>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                            <input type="month" id="hrMonthFilter" style="padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700;">
+                            <button type="button" class="btn-outline" id="hrRefreshBtn" style="padding: 8px 14px; font-size: 13px;">
+                                <i class="fa-solid fa-rotate"></i> تحديث
+                            </button>
+                            <button type="button" class="btn-outline" id="hrExportCsvBtn" style="padding: 8px 14px; font-size: 13px; color: #16a34a; border-color: #16a34a;">
+                                <i class="fa-solid fa-file-csv"></i> تصدير التقرير
+                            </button>
+                            <button type="button" class="btn-primary" id="hrOpenAddEmployeeBtn" style="padding: 9px 16px; font-size: 13.5px;">
+                                <i class="fa-solid fa-user-plus"></i> إضافة موظف
+                            </button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table id="hrEmployeesTable">
+                            <thead>
+                                <tr>
+                                    <th>الموظف</th>
+                                    <th>الحالة الآن</th>
+                                    <th>الأيام / الشيفتات</th>
+                                    <th>الساعات المسجلة</th>
+                                    <th>المطلوب شهريًا</th>
+                                    <th>النسبة والفارق</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="7" style="text-align: center;">جاري التحميل...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Detailed Attendance Log Panel -->
+                <div class="panel">
+                    <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+                        <h3>سجل حركات الحضور والانصراف</h3>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                            <select id="hrSessionEmployeeFilter" style="padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 8px; min-width: 170px;">
+                                <option value="">كل الموظفين</option>
+                            </select>
+                            <button type="button" class="btn-outline" id="hrOpenAddSessionBtn" style="padding: 8px 14px; font-size: 13px;">
+                                <i class="fa-solid fa-plus"></i> تسجيل حركة يدوية
+                            </button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table id="hrSessionsTable">
+                            <thead>
+                                <tr>
+                                    <th>الموظف</th>
+                                    <th>التاريخ</th>
+                                    <th>وقت الحضور</th>
+                                    <th>وقت الانصراف</th>
+                                    <th>المدة</th>
+                                    <th>IP</th>
+                                    <th>المصدر / ملاحظة</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="8" style="text-align: center;">جاري التحميل...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -944,11 +1083,81 @@
         </div>
     </div>
 
+    <!-- HR Add/Edit Employee Modal -->
+    <div class="modal" id="hrEmployeeModal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3 id="hrEmpModalTitle">إضافة موظف جديد</h3>
+                <button class="close-modal" id="hrCloseEmployeeModal"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <form id="hrEmployeeForm">
+                <input type="hidden" id="hrEmpUid">
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrEmpName">اسم الموظف *</label>
+                    <input type="text" id="hrEmpName" required placeholder="مثال: د. أحمد محمود">
+                </div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrEmpEmail">البريد الإلكتروني للحضور *</label>
+                    <input type="email" id="hrEmpEmail" required placeholder="ahmed@elbadry.com" style="direction: ltr; text-align: right;">
+                </div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrEmpPassword" id="hrEmpPasswordLabel">كلمة المرور المبدئية *</label>
+                    <input type="password" id="hrEmpPassword" required placeholder="6 أحرف على الأقل">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div class="input-group">
+                        <label for="hrEmpJobTitle">المسمى الوظيفي</label>
+                        <input type="text" id="hrEmpJobTitle" placeholder="صيدلي / مساعد">
+                    </div>
+                    <div class="input-group">
+                        <label for="hrEmpTargetHours">الساعات الشهرية المطلوبة *</label>
+                        <input type="number" id="hrEmpTargetHours" min="1" max="744" step="0.5" value="208" required>
+                    </div>
+                </div>
+                <div id="hrEmpActiveWrap" style="display: none; align-items: center; gap: 8px; margin-bottom: 16px;">
+                    <input type="checkbox" id="hrEmpActive" checked style="accent-color: var(--primary-color); width: 18px; height: 18px;">
+                    <label for="hrEmpActive" style="font-weight: 700; cursor: pointer;">الحساب نشط (يسمح له بتسجيل الحضور)</label>
+                </div>
+                <button type="submit" class="btn-primary" id="hrEmpSubmitBtn" style="width: 100%; justify-content: center;">حفظ الموظف</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- HR Manual/Edit Session Modal -->
+    <div class="modal" id="hrSessionModal">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3 id="hrSessionModalTitle">تعديل حركة حضور</h3>
+                <button class="close-modal" id="hrCloseSessionModal"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <form id="hrSessionForm">
+                <input type="hidden" id="hrSessionId">
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrSessionEmployeeUid">الموظف *</label>
+                    <select id="hrSessionEmployeeUid" required style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px;"></select>
+                </div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrSessionCheckIn">وقت الحضور (بتوقيت القاهرة) *</label>
+                    <input type="datetime-local" id="hrSessionCheckIn" required>
+                </div>
+                <div class="input-group" style="margin-bottom: 12px;">
+                    <label for="hrSessionCheckOut">وقت الانصراف (بتوقيت القاهرة) *</label>
+                    <input type="datetime-local" id="hrSessionCheckOut" required>
+                </div>
+                <div class="input-group" style="margin-bottom: 16px;">
+                    <label for="hrSessionNote">ملاحظة</label>
+                    <input type="text" id="hrSessionNote" placeholder="مثال: نسي تسجيل الانصراف">
+                </div>
+                <button type="submit" class="btn-primary" id="hrSessionSubmitBtn" style="width: 100%; justify-content: center;">حفظ الحركة</button>
+            </form>
+        </div>
+    </div>
+
     <!-- SheetJS Script for Excel Upload -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
     <!-- Scripts -->
-    <script type="module" src="js/dashboard.js?v=60"></script>
+    <script type="module" src="js/dashboard.js?v=61"></script>
     <script src="js/dashboard-ui.js?v=60"></script>
 </body>
 

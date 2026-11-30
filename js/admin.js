@@ -2,8 +2,17 @@ import { auth } from './firebase-config.js';
 import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 
 // Check if already logged in
-onAuthStateChanged(auth, (user) => {
-    if (user) {
+onAuthStateChanged(auth, async (user) => {
+    if (user && !user.isAnonymous && user.email) {
+        try {
+            const tokenResult = await user.getIdTokenResult();
+            if (tokenResult?.claims?.role === 'staff') {
+                window.location.href = '/attendance';
+                return;
+            }
+        } catch (e) {
+            console.warn('Token claims check failed:', e);
+        }
         window.location.href = '/dashboard';
     }
 });
@@ -25,14 +34,18 @@ loginForm.addEventListener('submit', async (e) => {
     loginAlert.className = 'alert';
 
     try {
-        await signInWithEmailAndPassword(auth, email, password);
-        loginAlert.textContent = 'تم تسجيل الدخول بنجاح! جاري التحويل...';
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const tokenResult = await cred.user.getIdTokenResult(true);
+        const isStaffOnly = tokenResult?.claims?.role === 'staff';
+        loginAlert.textContent = isStaffOnly
+            ? 'تم تسجيل الدخول! جاري التحويل لصفحة الحضور...'
+            : 'تم تسجيل الدخول بنجاح! جاري التحويل...';
         loginAlert.classList.add('alert-success');
         loginAlert.classList.remove('hidden');
 
         setTimeout(() => {
-            window.location.href = '/dashboard';
-        }, 1000);
+            window.location.href = isStaffOnly ? '/attendance' : '/dashboard';
+        }, 800);
 
     } catch (error) {
         let errorMsg = 'حدث خطأ في تسجيل الدخول.';

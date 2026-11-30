@@ -1,21 +1,52 @@
 import { renderSecureOrderActions, statusLabels } from './dashboard-orders.js';
+import { initManagerHrTab } from './dashboard-hr.js';
 import { auth, db, storage, escapeHTML } from './firebase-config.js';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 import { collection, addDoc, getDocs, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy, setDoc, limit, startAfter, where, startAt, endAt, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js";
 
 // Check Auth state immediately
-onAuthStateChanged(auth, (user) => {
-    if (!user) {
+onAuthStateChanged(auth, async (user) => {
+    if (!user || user.isAnonymous || !user.email) {
         window.location.href = '/admin';
-    } else {
-        // Securely show dashboard and hide loading screen
-        const loader = document.getElementById('authLoading');
-        const container = document.getElementById('dashboardContainer');
-        if (loader) loader.style.display = 'none';
-        if (container) {
-            container.style.setProperty('display', 'flex', 'important');
-        }
+        return;
+    }
+
+    let claims = {};
+    try {
+        const tokenResult = await user.getIdTokenResult(true);
+        claims = tokenResult?.claims || {};
+    } catch (e) {
+        console.warn('Could not read user claims:', e);
+    }
+
+    // Staff-only accounts must only access /attendance
+    if (claims.role === 'staff') {
+        window.location.href = '/attendance';
+        return;
+    }
+
+    const isAdmin = claims.admin === true;
+    const hrSidebarItem = document.getElementById('hrSidebarItem');
+    if (hrSidebarItem) {
+        hrSidebarItem.style.display = isAdmin ? 'block' : 'none';
+    }
+    const userInfoEl = document.querySelector('.top-bar .user-info');
+    if (userInfoEl) {
+        userInfoEl.innerHTML = isAdmin
+            ? '<i class="fa-solid fa-user-shield"></i> مدير النظام (إدارة كاملة)'
+            : '<i class="fa-solid fa-user-circle"></i> حساب الشيفت';
+    }
+    if (isAdmin) {
+        initManagerHrTab();
+    }
+
+    // Securely show dashboard and hide loading screen
+    const loader = document.getElementById('authLoading');
+    const container = document.getElementById('dashboardContainer');
+    if (loader) loader.style.display = 'none';
+    if (container) {
+        container.style.setProperty('display', 'flex', 'important');
     }
 });
 

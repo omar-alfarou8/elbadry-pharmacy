@@ -7,7 +7,10 @@ service cloud.firestore {
   match /products/{id} {allow read: if true; allow write: if admin();}
   match /categories/{id} {allow read: if true; allow write: if admin();}
   match /slides/{id} {allow read: if true; allow write: if admin();}
-  match /settings/{id} {allow read: if true; allow write: if admin();}
+  match /settings/{id} {allow read: if id != 'hr'; allow write: if admin() && id != 'hr';}
+  match /settings/hr {allow read: if admin(); allow write: if false;}
+  match /employees/{uid} {allow get: if admin() || (request.auth != null && request.auth.uid == uid); allow list: if admin(); allow write: if false;}
+  match /attendance/{id} {allow get,list: if admin() || (request.auth != null && resource.data.uid == request.auth.uid); allow write: if false;}
   match /orders/{id} {
    allow get: if admin() || (request.auth != null && resource.data.customerId == request.auth.uid);
    allow list: if admin();
