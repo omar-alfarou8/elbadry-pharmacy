@@ -9,7 +9,7 @@ import {
     httpsCallable
 } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-functions.js';
 
-const functions = getFunctions(app, functionsRegion);
+const functions = getFunctions(app, 'us-central1');
 const callHr = async (name, data = {}) => (await httpsCallable(functions, name)(data)).data;
 
 const loadingEl = document.getElementById('attLoading');
