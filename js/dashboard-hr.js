@@ -173,12 +173,19 @@ function renderHrDashboard() {
 
                 const hourlyRate = Number(emp.hourlyRate) || 0;
                 const estimatedPay = Number(emp.estimatedPay) || 0;
+                const deviceInfo = emp.isDeviceBound
+                    ? `<div style="font-size:11px;color:#0b807a;margin-top:2px;"><i class="fa-solid fa-mobile-screen-button"></i> مربوط (${escapeHTML(emp.boundDeviceLabel || 'موبايل')})</div>`
+                    : '<div style="font-size:11px;color:var(--text-gray);margin-top:2px;">غير مربوط بجهاز بعد</div>';
+                const unbindBtn = emp.isDeviceBound
+                    ? `<button type="button" class="btn-outline hr-unbind-emp-btn" data-uid="${escapeHTML(emp.uid)}" style="padding:5px 10px;font-size:12px;color:#b45309;border-color:#fde68a;">فك ربط الجهاز</button>`
+                    : '';
 
                 return `
                     <tr>
                         <td>
                             <div style="font-weight:800;color:var(--secondary-color);">${escapeHTML(emp.name)}</div>
                             <div style="font-size:12px;color:var(--text-gray);">${escapeHTML(emp.jobTitle)} — ${escapeHTML(emp.email)}</div>
+                            ${deviceInfo}
                         </td>
                         <td>${statusBadge}</td>
                         <td>${emp.daysCount} يوم (${emp.completedSessions} شيفت)</td>
@@ -189,6 +196,7 @@ function renderHrDashboard() {
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                 <button type="button" class="btn-outline hr-edit-emp-btn" data-uid="${escapeHTML(emp.uid)}" style="padding:5px 10px;font-size:12px;">تعديل</button>
                                 <button type="button" class="btn-outline hr-filter-emp-btn" data-uid="${escapeHTML(emp.uid)}" style="padding:5px 10px;font-size:12px;">السجل</button>
+                                ${unbindBtn}
                             </div>
                         </td>
                     </tr>
@@ -485,7 +493,21 @@ export function initManagerHrTab() {
     });
 
     // Table action delegation
-    document.querySelector('#hrEmployeesTable tbody')?.addEventListener('click', (e) => {
+    document.querySelector('#hrEmployeesTable tbody')?.addEventListener('click', async (e) => {
+        const unbindBtn = e.target.closest('.hr-unbind-emp-btn');
+        if (unbindBtn) {
+            const uid = unbindBtn.getAttribute('data-uid');
+            const emp = hrData?.employees?.find((x) => x.uid === uid);
+            if (!confirm(`هل تريد فك ربط الجهاز عن حساب "${emp?.name || 'الموظف'}" ليتمكن من التسجيل من موبايل جديد؟`)) return;
+            try {
+                await callHr('hrAdminUpdateEmployee', {uid, unbindDevice: true});
+                setBanner('تم فك ربط الجهاز بنجاح — سيتم ربط الجهاز الجديد عند أول حضور.', 'success');
+                await refreshHrData();
+            } catch (err) {
+                setBanner(err?.message || 'تعذر فك ربط الجهاز', 'error');
+            }
+            return;
+        }
         const editBtn = e.target.closest('.hr-edit-emp-btn');
         if (editBtn) {
             const uid = editBtn.getAttribute('data-uid');

@@ -12,6 +12,44 @@ import {
 const functions = getFunctions(app, 'us-central1');
 const callHr = async (name, data = {}) => (await httpsCallable(functions, name)(data)).data;
 
+const DEVICE_STORAGE_KEY = 'elbadry_hr_device_id';
+
+function getOrCreateDeviceId() {
+    let id = localStorage.getItem(DEVICE_STORAGE_KEY);
+    if (!id || !/^[a-zA-Z0-9_-]{16,128}$/.test(id)) {
+        const raw =
+            typeof crypto !== 'undefined' && crypto.randomUUID
+                ? crypto.randomUUID().replace(/-/g, '')
+                : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+        id = `dev_${raw}`;
+        localStorage.setItem(DEVICE_STORAGE_KEY, id);
+    }
+    return id;
+}
+
+function getDeviceLabel() {
+    const ua = navigator.userAgent || '';
+    const os = /Android/i.test(ua)
+        ? 'Android'
+        : /iPhone|iPad|iPod/i.test(ua)
+          ? 'iPhone'
+          : /Windows/i.test(ua)
+            ? 'Windows'
+            : /Mac/i.test(ua)
+              ? 'Mac'
+              : 'Device';
+    const browser = /Edg/i.test(ua)
+        ? 'Edge'
+        : /Chrome/i.test(ua)
+          ? 'Chrome'
+          : /Safari/i.test(ua)
+            ? 'Safari'
+            : /Firefox/i.test(ua)
+              ? 'Firefox'
+              : 'Browser';
+    return `${os} / ${browser}`;
+}
+
 const loadingEl = document.getElementById('attLoading');
 const loginView = document.getElementById('attLoginView');
 const mainView = document.getElementById('attMainView');
@@ -106,11 +144,15 @@ function startTimer(checkInMs) {
 
 function renderState(data) {
     currentState = data;
-    const {employee, activeSession, summary, sessions, network} = data;
+    const {employee, activeSession, summary, sessions, network, device} = data;
 
     empIdentityText.textContent = `${employee.name} (${employee.jobTitle || 'موظف'})`;
 
-    if (!network.ipCheckEnabled) {
+    if (device?.isBoundToOther) {
+        networkBanner.className = 'network-banner blocked';
+        networkBannerText.textContent =
+            'هذا الحساب مربوط بموبايل آخر ولا يمكن التسجيل من هذا الجهاز. تواصل مع المدير لفك الربط.';
+    } else if (!network.ipCheckEnabled) {
         networkBanner.className = 'network-banner ok';
         networkBannerText.textContent = 'فحص الشبكة معطل حاليًا من الإدارة — يمكنك التسجيل';
     } else if (network.isAllowedIp) {
@@ -139,7 +181,7 @@ function renderState(data) {
         punchBtn.innerHTML = '<i class="fa-solid fa-fingerprint"></i> <span>تسجيل حضور</span>';
     }
 
-    punchBtn.disabled = network.ipCheckEnabled && !network.isAllowedIp;
+    punchBtn.disabled = Boolean(device?.isBoundToOther) || (network.ipCheckEnabled && !network.isAllowedIp);
 
     staffWorkedHours.textContent = formatDuration(summary.totalMinutes);
     const rate = Number(summary.hourlyRate || employee.hourlyRate || 0);
@@ -180,7 +222,10 @@ function renderState(data) {
 
 async function loadState() {
     hideAlert(punchAlert);
-    const data = await callHr('hrStaffGetState', {monthKey: staffMonthFilter.value});
+    const data = await callHr('hrStaffGetState', {
+        monthKey: staffMonthFilter.value,
+        deviceId: getOrCreateDeviceId()
+    });
     renderState(data);
 }
 
@@ -239,15 +284,19 @@ punchBtn.addEventListener('click', async () => {
     punchBtn.disabled = true;
     const isOut = Boolean(currentState.activeSession);
     try {
+        const devicePayload = {
+            deviceId: getOrCreateDeviceId(),
+            deviceLabel: getDeviceLabel()
+        };
         if (isOut) {
-            const res = await callHr('hrStaffCheckOut', {});
+            const res = await callHr('hrStaffCheckOut', devicePayload);
             showAlert(
                 punchAlert,
                 `تم تسجيل الانصراف بنجاح — مدة الجلسة: ${formatDuration(res.durationMinutes)}`,
                 'success'
             );
         } else {
-            await callHr('hrStaffCheckIn', {});
+            await callHr('hrStaffCheckIn', devicePayload);
             showAlert(punchAlert, 'تم تسجيل الحضور بنجاح', 'success');
         }
         await loadState();

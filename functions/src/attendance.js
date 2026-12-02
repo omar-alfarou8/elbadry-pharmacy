@@ -1,4 +1,4 @@
-import {OrderError, fail, text} from './domain.js';
+import { OrderError, fail, text } from './domain.js';
 
 export const CAIRO_TIME_ZONE = 'Africa/Cairo';
 
@@ -52,6 +52,37 @@ export function assertAllowedPharmacyIp(clientIp, hrSettings) {
 }
 
 /**
+ * Validates a client-generated device identifier for per-employee device binding.
+ */
+export function validateDeviceId(raw) {
+  if (typeof raw !== 'string') {
+    fail('failed-precondition', 'تعذر التعرف على معرّف الجهاز؛ حدّث الصفحة وحاول مرة أخرى.');
+  }
+  const trimmed = raw.trim();
+  if (!/^[a-zA-Z0-9_-]{16,128}$/.test(trimmed)) {
+    fail('failed-precondition', 'معرّف الجهاز غير صالح؛ حدّث الصفحة وحاول مرة أخرى.');
+  }
+  return trimmed;
+}
+
+/**
+ * Verifies device binding or signals that the employee's account should bind to this device.
+ */
+export function resolveDeviceBinding(emp, deviceId) {
+  const validId = validateDeviceId(deviceId);
+  if (emp?.boundDeviceId && emp.boundDeviceId !== validId) {
+    fail(
+      'permission-denied',
+      'هذا الحساب مربوط بموبايل آخر ولا يمكن التسجيل من هذا الجهاز. تواصل مع المدير لفك ربط الجهاز.'
+    );
+  }
+  return {
+    deviceId: validId,
+    needsBind: !emp?.boundDeviceId
+  };
+}
+
+/**
  * Formats a Date or millisecond timestamp into Cairo calendar keys.
  */
 export function cairoDateParts(dateInput = new Date()) {
@@ -70,7 +101,7 @@ export function cairoDateParts(dateInput = new Date()) {
   );
   const monthKey = `${parts.year}-${parts.month}`;
   const dateKey = `${parts.year}-${parts.month}-${parts.day}`;
-  return {monthKey, dateKey};
+  return { monthKey, dateKey };
 }
 
 /**
@@ -87,7 +118,7 @@ export function parseMonthKey(raw) {
 /**
  * Validates employee profile payload from the Manager dashboard.
  */
-export function validateEmployeeInput(input, {requirePassword = false} = {}) {
+export function validateEmployeeInput(input, { requirePassword = false } = {}) {
   const name = text(input?.name, 100);
   const email = text(input?.email, 150).toLowerCase();
   const jobTitle = text(input?.jobTitle, 80) || 'موظف';
@@ -161,6 +192,8 @@ export function summarizeMonthlyAttendance(employees, sessions) {
       activeSessionId: emp.activeSessionId || null,
       monthlyTargetHours: Number(emp.monthlyTargetHours) || 208,
       hourlyRate: Number(emp.hourlyRate) || 0,
+      isDeviceBound: Boolean(emp.boundDeviceId),
+      boundDeviceLabel: emp.boundDeviceLabel || '',
       totalMinutes: 0,
       completedSessions: 0,
       openSessions: 0,
@@ -209,6 +242,8 @@ export function summarizeMonthlyAttendance(employees, sessions) {
       jobTitle: entry.jobTitle,
       active: entry.active,
       isCheckedIn: Boolean(entry.activeSessionId),
+      isDeviceBound: Boolean(entry.isDeviceBound),
+      boundDeviceLabel: entry.boundDeviceLabel || '',
       monthlyTargetHours: targetHours,
       hourlyRate,
       estimatedPay,
@@ -223,4 +258,4 @@ export function summarizeMonthlyAttendance(employees, sessions) {
   });
 }
 
-export {OrderError};
+export { OrderError };

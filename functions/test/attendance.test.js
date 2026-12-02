@@ -8,7 +8,9 @@ import {
   parseMonthKey,
   validateEmployeeInput,
   computeDurationMinutes,
-  summarizeMonthlyAttendance
+  summarizeMonthlyAttendance,
+  validateDeviceId,
+  resolveDeviceBinding
 } from '../src/attendance.js';
 
 test('normalizeIp and extractRequestIp handle forwarded lists and IPv6-mapped IPv4', () => {
@@ -76,4 +78,14 @@ test('summarizeMonthlyAttendance totals hours and target variance per employee',
   assert.equal(summary[0].isCheckedIn, true);
   assert.equal(summary[1].workedHours, 10);
   assert.equal(summary[1].completedSessions, 1);
+});
+
+test('validateDeviceId and resolveDeviceBinding enforce single bound device per employee', () => {
+  const dev1 = 'device_1234567890abcdef';
+  const dev2 = 'device_fedcba0987654321';
+  assert.throws(() => validateDeviceId('short'));
+  assert.throws(() => validateDeviceId('bad spaces !@#$%^&*()'));
+  assert.deepEqual(resolveDeviceBinding({}, dev1), {deviceId: dev1, needsBind: true});
+  assert.deepEqual(resolveDeviceBinding({boundDeviceId: dev1}, dev1), {deviceId: dev1, needsBind: false});
+  assert.throws(() => resolveDeviceBinding({boundDeviceId: dev1}, dev2));
 });

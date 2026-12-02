@@ -1,7 +1,7 @@
-import {getAuth} from 'firebase-admin/auth';
-import {getFirestore, FieldValue, Timestamp} from 'firebase-admin/firestore';
-import {onCall, HttpsError} from 'firebase-functions/v2/https';
-import {OrderError, fail, text} from './domain.js';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { OrderError, fail, text } from './domain.js';
 import {
   normalizeIp,
   extractRequestIp,
@@ -10,7 +10,8 @@ import {
   parseMonthKey,
   validateEmployeeInput,
   computeDurationMinutes,
-  summarizeMonthlyAttendance
+  summarizeMonthlyAttendance,
+  resolveDeviceBinding
 } from './attendance.js';
 
 function getDb() {
@@ -19,7 +20,7 @@ function getDb() {
 
 const hrCallable = (handler) =>
   onCall(
-    {enforceAppCheck: process.env.ENFORCE_ATTENDANCE_APP_CHECK === 'true'},
+    { enforceAppCheck: process.env.ENFORCE_ATTENDANCE_APP_CHECK === 'true' },
     async (request) => {
       try {
         if (!request.auth) fail('unauthenticated', 'سجل الدخول أولًا');
@@ -28,7 +29,7 @@ const hrCallable = (handler) =>
       } catch (e) {
         if (e instanceof OrderError) throw new HttpsError(e.code, e.message);
         if (e instanceof HttpsError) throw e;
-        console.error('HR service failed', {code: e?.code || 'unknown', message: e?.message});
+        console.error('HR service failed', { code: e?.code || 'unknown', message: e?.message });
         throw new HttpsError('internal', 'تعذر تنفيذ العملية. أعد المحاولة.');
       }
     }
@@ -71,9 +72,9 @@ function serializeSession(id, data) {
 function isIpAllowed(clientIp, hrSettings) {
   try {
     assertAllowedPharmacyIp(clientIp, hrSettings);
-    return {allowed: true, reason: ''};
+    return { allowed: true, reason: '' };
   } catch (e) {
-    return {allowed: false, reason: e.message};
+    return { allowed: false, reason: e.message };
   }
 }
 
@@ -92,7 +93,7 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
     fail('permission-denied', 'هذا الحساب غير مسجل كموظف في نظام الحضور.');
   }
 
-  const emp = {uid, ...empSnap.data()};
+  const emp = { uid, ...empSnap.data() };
   if (emp.active === false) {
     fail('permission-denied', 'تم إيقاف هذا الحساب. تواصل مع مدير الصيدلية.');
   }
@@ -111,8 +112,11 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
     .sort((a, b) => (b.checkInMs || 0) - (a.checkInMs || 0));
 
   const [summary] = summarizeMonthlyAttendance([emp], sessions);
-  const hrSettings = hrSnap.exists ? hrSnap.data() : {ipCheckEnabled: true, allowedIps: []};
+  const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
   const ipStatus = isIpAllowed(clientIp, hrSettings);
+  const deviceId = text(request.data?.deviceId, 128);
+  const isBound = Boolean(emp.boundDeviceId);
+  const isBoundToOther = Boolean(isBound && (!deviceId || emp.boundDeviceId !== deviceId));
 
   return {
     monthKey,
@@ -134,6 +138,11 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
       ipCheckEnabled: hrSettings.ipCheckEnabled !== false,
       isAllowedIp: ipStatus.allowed,
       message: ipStatus.reason
+    },
+    device: {
+      isBound,
+      isBoundToOther,
+      boundDeviceLabel: emp.boundDeviceLabel || ''
     }
   };
 });
@@ -142,7 +151,7 @@ export const hrStaffCheckIn = hrCallable(async (request, clientIp) => {
   const db = getDb();
   const uid = request.auth.uid;
   const nowMs = Date.now();
-  const {monthKey, dateKey} = cairoDateParts(nowMs);
+  const { monthKey, dateKey } = cairoDateParts(nowMs);
 
   return db.runTransaction(async (tx) => {
     const empRef = db.doc(`employees/${uid}`);
@@ -159,8 +168,10 @@ export const hrStaffCheckIn = hrCallable(async (request, clientIp) => {
       fail('permission-denied', 'تم إيقاف هذا الحساب. تواصل مع مدير الصيدلية.');
     }
 
-    const hrSettings = hrSnap.exists ? hrSnap.data() : {ipCheckEnabled: true, allowedIps: []};
+    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
     assertAllowedPharmacyIp(clientIp, hrSettings);
+    const binding = resolveDeviceBinding(emp, request.data?.deviceId);
+    const deviceLabel = text(request.data?.deviceLabel, 100);
 
     if (emp.activeSessionId) {
       const openSnap = await tx.get(db.doc(`attendance/${emp.activeSessionId}`));
@@ -189,10 +200,16 @@ export const hrStaffCheckIn = hrCallable(async (request, clientIp) => {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp()
     });
-    tx.update(empRef, {
+    const empPatch = {
       activeSessionId: sessionRef.id,
       updatedAt: FieldValue.serverTimestamp()
-    });
+    };
+    if (binding.needsBind) {
+      empPatch.boundDeviceId = binding.deviceId;
+      empPatch.boundDeviceLabel = deviceLabel;
+      empPatch.boundAt = FieldValue.serverTimestamp();
+    }
+    tx.update(empRef, empPatch);
 
     return {
       sessionId: sessionRef.id,
@@ -224,8 +241,10 @@ export const hrStaffCheckOut = hrCallable(async (request, clientIp) => {
       fail('permission-denied', 'تم إيقاف هذا الحساب. تواصل مع مدير الصيدلية.');
     }
 
-    const hrSettings = hrSnap.exists ? hrSnap.data() : {ipCheckEnabled: true, allowedIps: []};
+    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
     assertAllowedPharmacyIp(clientIp, hrSettings);
+    const binding = resolveDeviceBinding(emp, request.data?.deviceId);
+    const deviceLabel = text(request.data?.deviceLabel, 100);
 
     if (!emp.activeSessionId) {
       fail('failed-precondition', 'لا توجد جلسة حضور مفتوحة حاليًا.');
@@ -233,7 +252,7 @@ export const hrStaffCheckOut = hrCallable(async (request, clientIp) => {
     const sessionRef = db.doc(`attendance/${emp.activeSessionId}`);
     const sessionSnap = await tx.get(sessionRef);
     if (!sessionSnap.exists || sessionSnap.data().status !== 'open') {
-      tx.update(empRef, {activeSessionId: null, updatedAt: FieldValue.serverTimestamp()});
+      tx.update(empRef, { activeSessionId: null, updatedAt: FieldValue.serverTimestamp() });
       fail('failed-precondition', 'لا توجد جلسة حضور مفتوحة حاليًا.');
     }
 
@@ -252,10 +271,16 @@ export const hrStaffCheckOut = hrCallable(async (request, clientIp) => {
       status: 'closed',
       updatedAt: FieldValue.serverTimestamp()
     });
-    tx.update(empRef, {
+    const empPatch = {
       activeSessionId: null,
       updatedAt: FieldValue.serverTimestamp()
-    });
+    };
+    if (binding.needsBind) {
+      empPatch.boundDeviceId = binding.deviceId;
+      empPatch.boundDeviceLabel = deviceLabel;
+      empPatch.boundAt = FieldValue.serverTimestamp();
+    }
+    tx.update(empRef, empPatch);
 
     return {
       sessionId: sessionRef.id,
@@ -278,7 +303,7 @@ export const hrAdminGetData = hrCallable(async (request, clientIp) => {
   ]);
 
   const employees = empSnap.docs
-    .map((d) => ({uid: d.id, ...d.data()}))
+    .map((d) => ({ uid: d.id, ...d.data() }))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
 
   const sessionsMap = new Map();
@@ -322,7 +347,7 @@ export const hrAdminCreateEmployee = hrCallable(async (request) => {
   requireAdmin(request);
   const db = getDb();
   const authApi = getAuth();
-  const clean = validateEmployeeInput(request.data, {requirePassword: true});
+  const clean = validateEmployeeInput(request.data, { requirePassword: true });
 
   if (clean.email === (request.auth.token.email || '').toLowerCase()) {
     fail('invalid-argument', 'لا يمكن إضافة حساب المدير كموظف.');
@@ -344,7 +369,7 @@ export const hrAdminCreateEmployee = hrCallable(async (request) => {
   }
 
   try {
-    await authApi.setCustomUserClaims(userRecord.uid, {role: 'staff'});
+    await authApi.setCustomUserClaims(userRecord.uid, { role: 'staff' });
     await db.doc(`employees/${userRecord.uid}`).set({
       uid: userRecord.uid,
       name: clean.name,
@@ -360,7 +385,7 @@ export const hrAdminCreateEmployee = hrCallable(async (request) => {
       createdBy: request.auth.token.email || request.auth.uid
     });
   } catch (e) {
-    await authApi.deleteUser(userRecord.uid).catch(() => {});
+    await authApi.deleteUser(userRecord.uid).catch(() => { });
     throw e;
   }
 
@@ -386,6 +411,16 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
   const empSnap = await empRef.get();
   if (!empSnap.exists) fail('not-found', 'الموظف غير موجود');
 
+  if (request.data?.unbindDevice === true) {
+    await empRef.update({
+      boundDeviceId: null,
+      boundDeviceLabel: null,
+      boundAt: null,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    return {uid, unbound: true};
+  }
+
   const existing = empSnap.data();
   const active =
     typeof request.data?.active === 'boolean' ? request.data.active : existing.active !== false;
@@ -398,7 +433,7 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
       hourlyRate: request.data?.hourlyRate ?? existing.hourlyRate,
       password: request.data?.password || ''
     },
-    {requirePassword: false}
+    { requirePassword: false }
   );
 
   const authPatch = {
@@ -408,7 +443,7 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
   if (clean.password) authPatch.password = clean.password;
 
   await authApi.updateUser(uid, authPatch);
-  await authApi.setCustomUserClaims(uid, {role: 'staff'});
+  await authApi.setCustomUserClaims(uid, { role: 'staff' });
   await empRef.update({
     name: clean.name,
     jobTitle: clean.jobTitle,
@@ -418,7 +453,7 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
     updatedAt: FieldValue.serverTimestamp()
   });
 
-  return {uid, active, name: clean.name, monthlyTargetHours: clean.monthlyTargetHours, hourlyRate: clean.hourlyRate};
+  return { uid, active, name: clean.name, monthlyTargetHours: clean.monthlyTargetHours, hourlyRate: clean.hourlyRate };
 });
 
 export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
@@ -429,7 +464,7 @@ export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
 
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(hrRef);
-    const current = snap.exists ? snap.data() : {allowedIps: [], ipCheckEnabled: true};
+    const current = snap.exists ? snap.data() : { allowedIps: [], ipCheckEnabled: true };
     let allowedIps = Array.isArray(current.allowedIps)
       ? current.allowedIps.map(normalizeIp).filter(Boolean)
       : [];
@@ -467,10 +502,10 @@ export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
         updatedAt: FieldValue.serverTimestamp(),
         updatedBy: request.auth.token.email || request.auth.uid
       },
-      {merge: true}
+      { merge: true }
     );
 
-    return {allowedIps, ipCheckEnabled, clientIp};
+    return { allowedIps, ipCheckEnabled, clientIp };
   });
 });
 
@@ -485,7 +520,7 @@ export const hrAdminManageSession = hrCallable(async (request) => {
     const checkInMs = Date.parse(request.data?.checkInIso || '');
     const checkOutMs = Date.parse(request.data?.checkOutIso || '');
     const durationMinutes = computeDurationMinutes(checkInMs, checkOutMs);
-    const {monthKey, dateKey} = cairoDateParts(checkInMs);
+    const { monthKey, dateKey } = cairoDateParts(checkInMs);
 
     const empSnap = await db.doc(`employees/${uid}`).get();
     if (!empSnap.exists) fail('not-found', 'الموظف غير موجود');
@@ -509,7 +544,7 @@ export const hrAdminManageSession = hrCallable(async (request) => {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp()
     });
-    return {id: ref.id, durationMinutes};
+    return { id: ref.id, durationMinutes };
   }
 
   const sessionId = text(request.data?.sessionId, 128);
@@ -526,9 +561,9 @@ export const hrAdminManageSession = hrCallable(async (request) => {
     if (action === 'delete') {
       tx.delete(sessionRef);
       if (empSnap.exists && empSnap.data().activeSessionId === sessionId) {
-        tx.update(empRef, {activeSessionId: null, updatedAt: FieldValue.serverTimestamp()});
+        tx.update(empRef, { activeSessionId: null, updatedAt: FieldValue.serverTimestamp() });
       }
-      return {deleted: true};
+      return { deleted: true };
     }
 
     if (action === 'update') {
@@ -539,7 +574,7 @@ export const hrAdminManageSession = hrCallable(async (request) => {
         ? Date.parse(request.data.checkOutIso)
         : data.checkOutMs;
       const durationMinutes = computeDurationMinutes(checkInMs, checkOutMs);
-      const {monthKey, dateKey} = cairoDateParts(checkInMs);
+      const { monthKey, dateKey } = cairoDateParts(checkInMs);
 
       tx.update(sessionRef, {
         monthKey,
@@ -556,9 +591,9 @@ export const hrAdminManageSession = hrCallable(async (request) => {
         updatedAt: FieldValue.serverTimestamp()
       });
       if (empSnap.exists && empSnap.data().activeSessionId === sessionId) {
-        tx.update(empRef, {activeSessionId: null, updatedAt: FieldValue.serverTimestamp()});
+        tx.update(empRef, { activeSessionId: null, updatedAt: FieldValue.serverTimestamp() });
       }
-      return {id: sessionId, durationMinutes};
+      return { id: sessionId, durationMinutes };
     }
 
     fail('invalid-argument', 'إجراء غير مدعوم');
