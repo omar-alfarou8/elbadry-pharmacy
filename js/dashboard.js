@@ -1511,16 +1511,76 @@ if (exportReservationsBtn) {
 if (resSearchInput) resSearchInput.addEventListener('input', renderReservations);
 if (resStatusFilter) resStatusFilter.addEventListener('change', renderReservations);
 
-// Listen to Firestore real-time updates
+// Reservations Pagination State
+const RESERVATIONS_PAGE_SIZE = 20;
+let reservationsLimit = RESERVATIONS_PAGE_SIZE;
+let showAllReservations = false;
+let reservationsUnsubscribe = null;
+const reservationsLoadMoreContainer = document.getElementById('reservationsLoadMoreContainer');
+const loadMoreReservationsBtn = document.getElementById('loadMoreReservationsBtn');
+const showAllReservationsBtn = document.getElementById('showAllReservationsBtn');
+
+if (loadMoreReservationsBtn) {
+    loadMoreReservationsBtn.addEventListener('click', () => {
+        loadMoreReservationsBtn.disabled = true;
+        loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...';
+        reservationsLimit += RESERVATIONS_PAGE_SIZE;
+        initReservationsListener();
+    });
+}
+
+if (showAllReservationsBtn) {
+    showAllReservationsBtn.addEventListener('click', () => {
+        showAllReservationsBtn.disabled = true;
+        showAllReservationsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل الكل...';
+        showAllReservations = true;
+        initReservationsListener();
+    });
+}
+
+// Listen to Firestore real-time updates (paginated)
 function initReservationsListener() {
-    onSnapshot(reservationsCol, (snapshot) => {
+    if (reservationsUnsubscribe) {
+        reservationsUnsubscribe();
+    }
+
+    const reservationsQuery = showAllReservations
+        ? query(reservationsCol, orderBy('createdAt', 'desc'))
+        : query(reservationsCol, orderBy('createdAt', 'desc'), limit(reservationsLimit));
+
+    reservationsUnsubscribe = onSnapshot(reservationsQuery, (snapshot) => {
         allReservations = {};
         snapshot.forEach((docSnap) => {
             allReservations[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
         });
+
+        if (reservationsLoadMoreContainer) {
+            reservationsLoadMoreContainer.style.display = (!showAllReservations && snapshot.size >= reservationsLimit) ? 'block' : 'none';
+        }
+        if (loadMoreReservationsBtn) {
+            loadMoreReservationsBtn.disabled = false;
+            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (20 حجز)';
+        }
+        if (showAllReservationsBtn) {
+            if (showAllReservations) {
+                showAllReservationsBtn.style.display = 'none';
+            } else {
+                showAllReservationsBtn.disabled = false;
+                showAllReservationsBtn.innerHTML = '<i class="fa-solid fa-list"></i> عرض الكل';
+            }
+        }
+
         renderReservations();
     }, (err) => {
         console.error("Error loading reservations:", err);
+        if (loadMoreReservationsBtn) {
+            loadMoreReservationsBtn.disabled = false;
+            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (20 حجز)';
+        }
+        if (showAllReservationsBtn) {
+            showAllReservationsBtn.disabled = false;
+            showAllReservationsBtn.innerHTML = '<i class="fa-solid fa-list"></i> عرض الكل';
+        }
     });
 }
 initReservationsListener();
