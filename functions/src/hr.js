@@ -112,11 +112,12 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
     .sort((a, b) => (b.checkInMs || 0) - (a.checkInMs || 0));
 
   const [summary] = summarizeMonthlyAttendance([emp], sessions);
-  const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
+  const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, deviceLockEnabled: true, allowedIps: [] };
   const ipStatus = isIpAllowed(clientIp, hrSettings);
+  const deviceLockEnabled = hrSettings.deviceLockEnabled !== false;
   const deviceId = text(request.data?.deviceId, 128);
   const isBound = Boolean(emp.boundDeviceId);
-  const isBoundToOther = Boolean(isBound && (!deviceId || emp.boundDeviceId !== deviceId));
+  const isBoundToOther = Boolean(deviceLockEnabled && isBound && (!deviceId || emp.boundDeviceId !== deviceId));
 
   return {
     monthKey,
@@ -140,6 +141,7 @@ export const hrStaffGetState = hrCallable(async (request, clientIp) => {
       message: ipStatus.reason
     },
     device: {
+      deviceLockEnabled,
       isBound,
       isBoundToOther,
       boundDeviceLabel: emp.boundDeviceLabel || ''
@@ -168,9 +170,10 @@ export const hrStaffCheckIn = hrCallable(async (request, clientIp) => {
       fail('permission-denied', 'تم إيقاف هذا الحساب. تواصل مع مدير الصيدلية.');
     }
 
-    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
+    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, deviceLockEnabled: true, allowedIps: [] };
     assertAllowedPharmacyIp(clientIp, hrSettings);
-    const binding = resolveDeviceBinding(emp, request.data?.deviceId);
+    const deviceLockEnabled = hrSettings.deviceLockEnabled !== false;
+    const binding = deviceLockEnabled ? resolveDeviceBinding(emp, request.data?.deviceId) : { needsBind: false };
     const deviceLabel = text(request.data?.deviceLabel, 100);
 
     if (emp.activeSessionId) {
@@ -241,9 +244,10 @@ export const hrStaffCheckOut = hrCallable(async (request, clientIp) => {
       fail('permission-denied', 'تم إيقاف هذا الحساب. تواصل مع مدير الصيدلية.');
     }
 
-    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, allowedIps: [] };
+    const hrSettings = hrSnap.exists ? hrSnap.data() : { ipCheckEnabled: true, deviceLockEnabled: true, allowedIps: [] };
     assertAllowedPharmacyIp(clientIp, hrSettings);
-    const binding = resolveDeviceBinding(emp, request.data?.deviceId);
+    const deviceLockEnabled = hrSettings.deviceLockEnabled !== false;
+    const binding = deviceLockEnabled ? resolveDeviceBinding(emp, request.data?.deviceId) : { needsBind: false };
     const deviceLabel = text(request.data?.deviceLabel, 100);
 
     if (!emp.activeSessionId) {
@@ -335,6 +339,7 @@ export const hrAdminGetData = hrCallable(async (request, clientIp) => {
     hrSettings: {
       allowedIps: Array.isArray(hrRaw.allowedIps) ? hrRaw.allowedIps : [],
       ipCheckEnabled: hrRaw.ipCheckEnabled !== false,
+      deviceLockEnabled: hrRaw.deviceLockEnabled !== false,
       updatedBy: hrRaw.updatedBy || '',
       updatedAtIso: hrRaw.updatedAt?.toDate?.()?.toISOString?.() || null
     },
@@ -464,11 +469,12 @@ export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
 
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(hrRef);
-    const current = snap.exists ? snap.data() : { allowedIps: [], ipCheckEnabled: true };
+    const current = snap.exists ? snap.data() : { allowedIps: [], ipCheckEnabled: true, deviceLockEnabled: true };
     let allowedIps = Array.isArray(current.allowedIps)
       ? current.allowedIps.map(normalizeIp).filter(Boolean)
       : [];
     let ipCheckEnabled = current.ipCheckEnabled !== false;
+    let deviceLockEnabled = current.deviceLockEnabled !== false;
 
     if (action === 'set_current') {
       if (!clientIp) fail('failed-precondition', 'تعذر قراءة عنوان IP الحالي للطلب');
@@ -490,6 +496,8 @@ export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
       allowedIps = [manual];
     } else if (action === 'toggle_check') {
       ipCheckEnabled = request.data?.enabled === true;
+    } else if (action === 'toggle_device_lock') {
+      deviceLockEnabled = request.data?.enabled === true;
     } else {
       fail('invalid-argument', 'إجراء غير مدعوم');
     }
@@ -499,13 +507,14 @@ export const hrAdminUpdateIpSettings = hrCallable(async (request, clientIp) => {
       {
         allowedIps,
         ipCheckEnabled,
+        deviceLockEnabled,
         updatedAt: FieldValue.serverTimestamp(),
         updatedBy: request.auth.token.email || request.auth.uid
       },
       { merge: true }
     );
 
-    return { allowedIps, ipCheckEnabled, clientIp };
+    return { allowedIps, ipCheckEnabled, deviceLockEnabled, clientIp };
   });
 });
 

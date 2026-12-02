@@ -124,6 +124,9 @@ function renderHrDashboard() {
     const ipToggleEl = document.getElementById('hrIpCheckToggle');
     if (ipToggleEl) ipToggleEl.checked = hrSettings.ipCheckEnabled !== false;
 
+    const deviceLockToggleEl = document.getElementById('hrDeviceLockToggle');
+    if (deviceLockToggleEl) deviceLockToggleEl.checked = hrSettings.deviceLockEnabled !== false;
+
     const ipMetaEl = document.getElementById('hrIpUpdatedMeta');
     if (ipMetaEl) {
         ipMetaEl.textContent = hrSettings.updatedAtIso
@@ -385,6 +388,22 @@ export function initManagerHrTab() {
             });
             setBanner(
                 e.target.checked ? 'تم تفعيل قيد شبكة الصيدلية' : 'تم إيقاف قيد الشبكة مؤقتًا',
+                'success'
+            );
+            await refreshHrData();
+        } catch (err) {
+            setBanner(err?.message || 'تعذر تغيير الإعداد', 'error');
+        }
+    });
+
+    document.getElementById('hrDeviceLockToggle')?.addEventListener('change', async (e) => {
+        try {
+            await callHr('hrAdminUpdateIpSettings', {
+                action: 'toggle_device_lock',
+                enabled: e.target.checked
+            });
+            setBanner(
+                e.target.checked ? 'تم تفعيل ربط كل موظف بجهاز واحد' : 'تم إيقاف ربط الجهاز مؤقتًا',
                 'success'
             );
             await refreshHrData();
