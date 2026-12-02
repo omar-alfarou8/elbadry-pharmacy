@@ -418,7 +418,7 @@ export const hrAdminUpdateEmployee = hrCallable(async (request) => {
       boundAt: null,
       updatedAt: FieldValue.serverTimestamp()
     });
-    return {uid, unbound: true};
+    return { uid, unbound: true };
   }
 
   const existing = empSnap.data();
