@@ -1512,7 +1512,7 @@ if (resSearchInput) resSearchInput.addEventListener('input', renderReservations)
 if (resStatusFilter) resStatusFilter.addEventListener('change', renderReservations);
 
 // Reservations Pagination State
-const RESERVATIONS_PAGE_SIZE = 20;
+const RESERVATIONS_PAGE_SIZE = 40;
 let reservationsLimit = RESERVATIONS_PAGE_SIZE;
 let showAllReservations = false;
 let reservationsUnsubscribe = null;
@@ -1559,7 +1559,7 @@ function initReservationsListener() {
         }
         if (loadMoreReservationsBtn) {
             loadMoreReservationsBtn.disabled = false;
-            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (20 حجز)';
+            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (40 حجز)';
         }
         if (showAllReservationsBtn) {
             if (showAllReservations) {
@@ -1575,7 +1575,7 @@ function initReservationsListener() {
         console.error("Error loading reservations:", err);
         if (loadMoreReservationsBtn) {
             loadMoreReservationsBtn.disabled = false;
-            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (20 حجز)';
+            loadMoreReservationsBtn.innerHTML = '<i class="fa-solid fa-angles-down"></i> تحميل المزيد (40 حجز)';
         }
         if (showAllReservationsBtn) {
             showAllReservationsBtn.disabled = false;
