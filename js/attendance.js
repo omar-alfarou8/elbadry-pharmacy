@@ -1,5 +1,10 @@
-import {app, auth, functionsRegion, escapeHTML} from './firebase-config.js';
+import {app, escapeHTML} from './firebase-config.js';
 import {
+    initializeApp,
+    getApps
+} from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js';
+import {
+    getAuth,
     signInWithEmailAndPassword,
     onAuthStateChanged,
     signOut
@@ -9,7 +14,11 @@ import {
     httpsCallable
 } from 'https://www.gstatic.com/firebasejs/10.11.0/firebase-functions.js';
 
-const functions = getFunctions(app, 'us-central1');
+const attApp =
+    getApps().find((a) => a.name === 'attendance-app') ||
+    initializeApp(app.options, 'attendance-app');
+const auth = getAuth(attApp);
+const functions = getFunctions(attApp, 'us-central1');
 const callHr = async (name, data = {}) => (await httpsCallable(functions, name)(data)).data;
 
 const DEVICE_STORAGE_KEY = 'elbadry_hr_device_id';
